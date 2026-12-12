@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
+__pycache__/
+.env
+
+# arquivos locais de orquestração
+.prompts_*.txt
+.run_*.sh
