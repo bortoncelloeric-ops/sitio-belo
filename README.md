@@ -1,18 +1,24 @@
 # Sítio Belo
 
 Site de página única, guiado pela rolagem, do projeto de uma casa de campo em Amargosa · BA (Vale do Jiquiriçá).
-HTML, CSS e JavaScript puros: sem build, sem npm.
+HTML, CSS e JavaScript puros, sem build e sem dependências.
 
-## Estrutura
+**No ar:** https://bortoncelloeric-ops.github.io/sitio-belo/
+
+## Como funciona
+
+A rolagem percorre uma sequência contínua de 149 quadros (`assets/seq/`) desenhada num `<canvas>` em tela cheia:
+dia claro → hora dourada na varanda → piscina ao pôr do sol → noite → vista aérea. O motor (`engine.js`) suaviza a
+rolagem com interpolação (lerp) independente da taxa de quadros, mistura quadros vizinhos, carrega primeiro o quadro 0 e
+um a cada 8, e transmite o resto em segundo plano.
 
 | Arquivo | Função |
 | --- | --- |
-| `index.html` | Marcação da página, painel final e modais |
-| `styles.css` | Visual e responsividade |
-| `app.js` | Capítulos (`window.SB_CHAPTERS`), textos, galeria, pranchas e formulário |
-| `animations.js` | Motor de animação (`window.SBStage`) |
-| `assets/` | Renders, pranchas, miniaturas, PDF e emblema |
-| `.nojekyll` | Faz o GitHub Pages servir os arquivos sem Jekyll |
+| `index.html` | Marcação, narrativa, painel final e modal de galeria/pranchas |
+| `styles.css` | Visual editorial e responsividade |
+| `engine.js` | Motor de quadros em canvas (`window.SBFilm`) |
+| `app.js` | Sincronia dos textos, indicador, painel final, galeria, pranchas e formulário |
+| `assets/` | Sequência de quadros, renders, pranchas, miniaturas, PDF A3 e emblema |
 
 ## Ver no computador
 
@@ -22,34 +28,7 @@ python3 -m http.server 8000
 
 Abra <http://localhost:8000>.
 
-## Publicar no GitHub Pages
-
-1. Crie um repositório no GitHub (por exemplo, `sitio-belo`).
-2. Na pasta do projeto:
-
-   ```bash
-   git init -b main
-   git add .
-   git commit -m "Publica o site do Sítio Belo"
-   git remote add origin https://github.com/<usuario>/sitio-belo.git
-   git push -u origin main
-   ```
-
-3. No repositório, abra **Settings → Pages**.
-4. Em **Build and deployment**, escolha **Deploy from a branch**, branch `main`, pasta `/ (root)`, e salve.
-5. Em alguns minutos o site estará em `https://<usuario>.github.io/sitio-belo/`.
-
-Todos os caminhos são relativos, então o site funciona em qualquer nome de repositório.
-
-## Antes de divulgar
-
-- [ ] **E-mail de contato:** troque `CONTACT_EMAIL` no início de `app.js` (hoje é o endereço provisório `contato@sitiobelo.com.br`).
-- [ ] **Prévia em redes sociais:** em `index.html`, troque o `og:image` pelo endereço completo
-      (`https://<usuario>.github.io/sitio-belo/assets/og_cover.jpg`). Muitos serviços ignoram caminhos relativos.
-- [ ] **Textos:** revise o painel final. A coluna "Estudo Solar" não tem uma prancha de estudo solar publicada.
-- [ ] **Privacidade:** confira se as pranchas e o PDF podem ficar públicos.
-
 ## Formulário
 
-Por ser um site estático, o envio não passa por servidor: o botão abre o aplicativo de e-mail do visitante
-com a mensagem preenchida, e é a pessoa que envia.
+Por ser um site estático, o botão abre o aplicativo de e-mail do visitante com a mensagem pronta
+(endereço em `CONTACT_EMAIL`, no início de `app.js`).

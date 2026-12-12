@@ -1,404 +1,186 @@
-/* Sítio Belo — interface, narrativa e modais. A animação vive em animations.js (window.SBStage). */
+/* Sítio Belo · interface, narrativa sincronizada à rolagem, galeria e pranchas */
 (function () {
   'use strict';
-
-  // TODO: trocar pelo e-mail real de contato antes de publicar.
   const CONTACT_EMAIL = 'contato@sitiobelo.com.br';
-  const PANEL_THRESHOLD = 0.25;
+  const FRAMES = 149;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-  const asset = (name) => `./assets/${name}.webp`;
-  const thumb = (name) => `./assets/thumbs/${name}.webp`;
-  const cam = (scale, x, y) => ({ scale, x, y });
-
-  window.SB_CHAPTERS = [
-    {
-      id: 'intro', nav: 'Início', title: 'Sítio Belo', weight: 1.6,
-      body: 'Uma casa de campo no Vale do Jiquiriçá. Do traço técnico à luz do fim de tarde em Amargosa · BA.',
-      frames: ['d01_planta_implantacao', 'r01_aerea_diurna', 'r02_aerea_golden'].map(asset),
-      camera: { from: cam(1.0, 0, 0), to: cam(1.12, 0, -1) }
-    },
-    {
-      id: 'fachada', nav: 'A chegada', title: 'A chegada', weight: 1.2,
-      body: 'Telhado cerâmico, varandas sombreadas e um jardim tropical que recebe quem vem da estrada.',
-      frames: ['d02_elevacao_frontal', 'r03_fachada_golden'].map(asset),
-      camera: { from: cam(1.12, 2, 0), to: cam(1.02, -0.8, 0) }
-    },
-    {
-      id: 'varanda', nav: 'Varanda social', title: 'Varanda social', weight: 1,
-      body: 'A hora dourada pede conversa longa, pés descalços e o fogo de chão aceso logo adiante.',
-      frames: ['r04_varanda_golden'].map(asset),
-      camera: { from: cam(1.02, 0, 0), to: cam(1.14, -2, 1) }
-    },
-    {
-      id: 'piscina', nav: 'Lazer', title: 'Lazer ao entardecer', weight: 1.2,
-      body: 'Piscina, deck de madeira e gramado. A água guarda as últimas cores do céu.',
-      frames: ['r05_piscina_entardecer', 'r06_piscina_varanda_golden'].map(asset),
-      camera: { from: cam(1.1, -2, 0), to: cam(1.02, 1, 0) }
-    },
-    {
-      id: 'noite', nav: 'Noite', title: 'Luzes acesas', weight: 1.6,
-      body: 'Lanternas na pedra, a água iluminada, o fogo no centro. Bem-vindo ao sítio.',
-      frames: ['r06_piscina_varanda_golden', 'r07_piscina_varanda_noite', 'r08_lounge_noite'].map(asset),
-      // câmera quase parada: r06 → r07 é o mesmo ângulo, de dia para noite
-      camera: { from: cam(1.02, 0, 0), to: cam(1.08, 0, 0) }
-    },
-    {
-      id: 'entorno', nav: 'Paisagem', title: 'Paisagem e entorno', weight: 1,
-      body: 'Serras verdes, Mata Atlântica de transição e o sol alto dos 13° de latitude sul.',
-      frames: ['r09_jardim_entorno'].map(asset),
-      camera: { from: cam(1.14, 1.5, 1), to: cam(1.03, 0, 0) }
-    },
-    {
-      id: 'final', nav: 'Projeto completo', title: 'Até a próxima luz', weight: 1.4, final: true,
-      body: 'O projeto completo, reunido.',
-      frames: ['r10_aerea_noite'].map(asset),
-      camera: { from: cam(1.06, 0, 0), to: cam(1.0, 0, 0) }
-    }
+  const CHAPTERS = [
+    { name: 'Implantação', from: 0, to: 0.18 },
+    { name: 'Fachada & varanda', from: 0.20, to: 0.36 },
+    { name: 'Lazer', from: 0.38, to: 0.54 },
+    { name: 'Noite', from: 0.56, to: 0.72 },
+    { name: 'Paisagem', from: 0.74, to: 0.88 },
+    { name: 'Projeto completo', from: 0.90, to: 1 }
   ];
+  // progresso da rolagem → índice do quadro (alinhado aos capítulos)
+  const TIMELINE = [[0, 0], [0.19, 21.6], [0.37, 43.2], [0.55, 74.4], [0.73, 120], [0.895, 148], [1, 148]];
 
   const GALLERY = [
-    ['r01_aerea_diurna', 'Vista aérea diurna'],
-    ['r02_aerea_golden', 'Implantação ao entardecer'],
-    ['r03_fachada_golden', 'Fachada principal'],
-    ['r04_varanda_golden', 'Varanda social na hora dourada'],
-    ['r05_piscina_entardecer', 'Piscina ao entardecer'],
-    ['r06_piscina_varanda_golden', 'Da piscina para a varanda'],
-    ['r07_piscina_varanda_noite', 'Da piscina para a varanda, à noite'],
-    ['r08_lounge_noite', 'Fogo de chão à noite'],
-    ['r09_jardim_entorno', 'Jardim e entorno'],
-    ['r10_aerea_noite', 'Vista aérea noturna']
+    ['r01_aerea_diurna', 'Vista aérea diurna'], ['r02_aerea_golden', 'Implantação ao entardecer'],
+    ['r03_fachada_golden', 'Fachada principal'], ['r04_varanda_golden', 'Varanda social na hora dourada'],
+    ['r05_piscina_entardecer', 'Piscina ao entardecer'], ['r06_piscina_varanda_golden', 'Da piscina para a varanda'],
+    ['r07_piscina_varanda_noite', 'Da piscina para a varanda, à noite'], ['r08_lounge_noite', 'Lounge com fogo de chão'],
+    ['r09_jardim_entorno', 'Jardim e entorno'], ['r10_aerea_noite', 'Vista aérea noturna']
+  ];
+  const SHEETS = [
+    ['prancha_01_planta', 'Planta de implantação / cobertura'], ['prancha_02_elevacao_frontal', 'Elevação frontal'],
+    ['prancha_03_elevacao_lateral', 'Elevação lateral'], ['prancha_04_elevacao_posterior', 'Elevação posterior'],
+    ['prancha_05_prancha_completa', 'Prancha técnica completa (A3)']
   ];
 
-  const PRANCHAS = [
-    ['prancha_01_planta', 'Planta de implantação / cobertura'],
-    ['prancha_02_elevacao_frontal', 'Elevação frontal'],
-    ['prancha_03_elevacao_lateral', 'Elevação lateral'],
-    ['prancha_04_elevacao_posterior', 'Elevação posterior'],
-    ['prancha_05_prancha_completa', 'Prancha técnica completa']
-  ];
+  /* ---------- narrativa ---------- */
+  const blocks = $$('#story .chapter').map((el) => ({ el, from: +el.dataset.from, to: +el.dataset.to, o: -1, y: 0 }));
+  const canvas = $('#film'), finalEl = $('#final'), scrimFinal = $('#scrim-final'), scrimBottom = $('#scrim-bottom');
+  const indNum = $('#ind-num'), indName = $('#ind-name'), indFill = $('#ind-fill'), hint = $('#scroll-hint');
+  let lastChapter = -1, finalOn = null, lastFinalU = -1;
 
-  const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
-  const pad = (n) => String(n).padStart(2, '0');
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-  const chapters = window.SB_CHAPTERS;
-  const last = chapters.length - 1;
-  const body = document.body;
-  const panel = $('#final-panel');
-  const hint = $('#scroll-hint');
-
-  let stage = null;
-  let current = { index: -1, local: 0 };
-
-  /* ---------- Narrativa e pontos de progresso ---------- */
-  // O capítulo final é apresentado pelo painel; o contador cobre os anteriores.
-  const blocks = chapters.map((chapter, i) => {
-    const block = el('article', { className: 'chapter' });
-    if (i < last) block.append(el('p', { className: 'chapter-index', textContent: `${pad(i + 1)} / ${pad(last)}` }));
-    block.append(
-      el(i === 0 ? 'h1' : 'h2', { textContent: chapter.title }),
-      el('p', { textContent: chapter.body })
-    );
-    $('#story').append(block);
-    return block;
-  });
-
-  const dots = chapters.map((chapter, i) => {
-    const button = el('button', { type: 'button' });
-    button.setAttribute('aria-label', `Capítulo ${i + 1}: ${chapter.nav}`);
-    button.title = chapter.nav;
-    button.addEventListener('click', () => goToChapter(i));
-    const item = el('li');
-    item.append(button);
-    $('#progress ol').append(item);
-    return button;
-  });
-
-  function setPanel(visible) {
-    if (panel.classList.contains('is-visible') === visible) return;
-    if (!visible && panel.contains(document.activeElement)) document.activeElement.blur();
-    panel.classList.toggle('is-visible', visible);
-    panel.inert = !visible;
-    body.classList.toggle('panel-open', visible);
-  }
-
-  function update({ chapterIndex, localProgress }) {
-    const index = Math.max(0, Math.min(last, chapterIndex));
-    if (index !== current.index) {
-      blocks.forEach((b, i) => b.classList.toggle('is-active', i === index));
-      dots.forEach((d, i) => {
-        if (i === index) d.setAttribute('aria-current', 'step');
-        else d.removeAttribute('aria-current');
-      });
-    }
-    current = { index, local: localProgress };
-
-    hint.classList.toggle('is-hidden', index !== 0 || localProgress > 0.06);
-    // céu claro pede um véu mais forte atrás do cabeçalho (a introdução começa na planta escura)
-    body.classList.toggle('is-bright', (index === 0 && localProgress > 0.3) || (index > 0 && index < 4));
-    // histerese evita que o painel pisque no limiar
-    const threshold = panel.classList.contains('is-visible') ? PANEL_THRESHOLD - 0.05 : PANEL_THRESHOLD;
-    setPanel(index === last && localProgress > threshold);
-  }
-
-  /* ---------- Navegação ---------- */
-  const scrollBehavior = () => (reducedMotion.matches ? 'auto' : 'smooth');
-
-  function goToEnd() {
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: scrollBehavior() });
-  }
-
-  function goToChapter(i) {
-    if (!stage) return;
-    // o painel só aparece depois do início do capítulo final, então vamos até o fim
-    if (i >= last) goToEnd();
-    else stage.goTo(i);
-  }
-
-  $('#nav-projeto').addEventListener('click', () => {
-    if (!stage) return window.scrollTo({ top: 0, behavior: scrollBehavior() });
-    stage.goTo(current.index === 0 && current.local < 0.5 ? 1 : 0);
-  });
-
-  $('#brand').addEventListener('click', (event) => {
-    event.preventDefault();
-    if (stage) stage.goTo(0);
-    else window.scrollTo({ top: 0, behavior: scrollBehavior() });
-  });
-
-  $('#skip-link').addEventListener('click', (event) => {
-    event.preventDefault();
-    if (stage) {
-      goToEnd();
-      setPanel(true);
-    }
-    panel.focus({ preventScroll: !!stage });
-  });
-
-  /* ---------- Modais ---------- */
-  let openState = null;
-
-  function openModal(modal, opener, onKey) {
-    if (openState) return;
-    if (stage) stage.pause();
-    const others = Array.from(body.children).filter((n) => n !== modal && n.tagName !== 'SCRIPT');
-    const mains = others.map((node) => ({ node, inert: node.inert }));
-    mains.forEach(({ node }) => { node.inert = true; });
-    document.documentElement.classList.add('modal-open');
-    modal.hidden = false;
-    openState = { modal, opener, onKey, mains };
-    modal.focus();
-  }
-
-  function closeModal() {
-    if (!openState) return;
-    const { modal, opener, mains } = openState;
-    openState = null;
-    modal.hidden = true;
-    mains.forEach(({ node, inert }) => { node.inert = inert; });
-    document.documentElement.classList.remove('modal-open');
-    if (stage) stage.resume();
-    if (opener) opener.focus({ preventScroll: true });
-  }
-
-  $$('.modal [data-close]').forEach((button) => button.addEventListener('click', closeModal));
-
-  document.addEventListener('keydown', (event) => {
-    if (!openState) return;
-    const { modal, onKey } = openState;
-    if (onKey && onKey(event)) {
-      event.preventDefault();
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      closeModal();
-    } else if (event.key === 'Tab') {
-      const items = $$('a[href], button:not([disabled])', modal).filter((n) => n.getClientRects().length);
-      if (!items.length) return;
-      const first = items[0];
-      const end = items[items.length - 1];
-      const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === modal)) {
-        event.preventDefault();
-        end.focus();
-      } else if (!event.shiftKey && active === end) {
-        event.preventDefault();
-        first.focus();
+  function update(p) {
+    document.documentElement.style.setProperty('--p', p.toFixed(4));
+    const F = 0.012;
+    for (const b of blocks) {
+      const inn = smooth(b.from - F, b.from + F, p), out = 1 - smooth(b.to - F, b.to + F, p);
+      let o = Math.min(inn, out); if (b.from === 0) o = out;           // primeiro bloco já visível
+      const y = p < b.from + F ? (1 - inn) * 26 : -(1 - out) * 16;
+      if (Math.abs(o - b.o) > 0.002 || Math.abs(y - b.y) > 0.1) {
+        b.o = o; b.y = y;
+        b.el.style.opacity = o.toFixed(3);
+        b.el.style.transform = reduce.matches ? 'none' : 'translate3d(0,' + y.toFixed(2) + 'px,0)';
+        b.el.style.visibility = o < 0.01 ? 'hidden' : 'visible';
       }
     }
+    let ci = CHAPTERS.findIndex((c, i) => p < (CHAPTERS[i + 1] ? CHAPTERS[i + 1].from : 2));
+    if (ci < 0) ci = CHAPTERS.length - 1;
+    if (ci !== lastChapter) { lastChapter = ci; indNum.textContent = String(ci + 1).padStart(2, '0'); indName.textContent = CHAPTERS[ci].name; }
+    indFill.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+    hint.style.opacity = (1 - smooth(0.005, 0.04, p)).toFixed(3);
+
+    const u = smooth(0.875, 0.95, p);
+    if (Math.abs(u - lastFinalU) > 0.001) {
+      lastFinalU = u;
+      canvas.style.filter = u > 0.001 ? 'blur(' + (16 * u).toFixed(2) + 'px) brightness(' + (1 - 0.45 * u).toFixed(3) + ') saturate(' + (1 - 0.25 * u).toFixed(3) + ')' : 'none';
+      canvas.style.transform = 'scale(' + (1 + 0.06 * u).toFixed(4) + ')';
+      scrimFinal.style.opacity = u.toFixed(3);
+      scrimBottom.style.opacity = (1 - u).toFixed(3);
+      finalEl.style.opacity = smooth(0.2, 1, u).toFixed(3);
+      finalEl.style.transform = reduce.matches ? 'none' : 'translate3d(0,' + ((1 - smooth(0.2, 1, u)) * 36).toFixed(1) + 'px,0)';
+      $('#indicator').style.opacity = (1 - u * (innerWidth <= 900 ? 1 : 0.6)).toFixed(3);
+    }
+    const on = u > 0.6;
+    if (on !== finalOn) { finalOn = on; finalEl.classList.toggle('is-active', on); finalEl.inert = !on; }
+  }
+
+  /* ---------- pré-carregador ---------- */
+  const pre = $('#preloader'), preFill = $('#pre-fill'), prePct = $('#pre-pct'), stream = $('#stream-bar');
+  let revealed = false;
+  const reveal = () => { if (revealed) return; revealed = true; pre.classList.add('is-done'); document.body.classList.add('is-ready'); setTimeout(() => pre.remove(), 1200); };
+  setTimeout(reveal, 2600);
+
+  const film = new SBFilm({
+    canvas, count: FRAMES, timeline: TIMELINE, track: $('#scroll-track'),
+    src: (i) => './assets/seq/f_' + String(i).padStart(3, '0') + '.webp',
+    onUpdate: update,
+    onLoad: (n, total, keysReady) => {
+      const r = n / total;
+      if (!revealed) { const k = Math.min(1, n / 20); preFill.style.transform = 'scaleX(' + k + ')'; prePct.textContent = Math.round(k * 100) + '%'; }
+      if (keysReady) reveal();
+      stream.style.transform = 'scaleX(' + r + ')';
+      if (n >= total) stream.classList.add('is-done');
+    }
   });
+  update(film.current);
 
-  function bindSwipe(area, step) {
-    let start = null;
-    let swiped = false;
-    area.addEventListener('pointerdown', (e) => {
-      swiped = false;
-      start = e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
-    });
-    area.addEventListener('pointerup', (e) => {
-      if (!start || !e.isPrimary) return;
-      const dx = e.clientX - start.x;
-      const dy = e.clientY - start.y;
-      start = null;
-      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        swiped = true;
-        step(dx < 0 ? 1 : -1);
-      }
-    });
-    area.addEventListener('pointercancel', () => { start = null; });
-    // um arraste não deve abrir o link da prancha
-    area.addEventListener('click', (e) => { if (swiped) { e.preventDefault(); swiped = false; } }, true);
-  }
+  /* ---------- navegação ---------- */
+  $('#brand').addEventListener('click', (e) => { e.preventDefault(); film.scrollToProgress(0); });
+  $('#nav-projeto').addEventListener('click', (e) => { e.preventDefault(); film.scrollToProgress(1); });
+  $('#nav-galeria').addEventListener('click', (e) => { e.preventDefault(); openViewer('galeria'); });
+  $('#nav-pranchas').addEventListener('click', (e) => { e.preventDefault(); openViewer('pranchas'); });
+  $$('[data-open]').forEach((b) => b.addEventListener('click', () => openViewer(b.dataset.open)));
 
-  function bindArrows(modal, step) {
-    $$('[data-step]', modal).forEach((b) => b.addEventListener('click', () => step(Number(b.dataset.step))));
-    bindSwipe($('[data-swipe]', modal), step);
-  }
+  /* ---------- modal: galeria + pranchas ---------- */
+  const viewer = $('#viewer'), grid = $('#gallery-grid'), lb = $('#lightbox');
+  let lastFocus = null, lbIndex = 0, sheetIndex = 0;
+  grid.innerHTML = GALLERY.map(([f, c], i) =>
+    '<li><button type="button" data-i="' + i + '"><img src="./assets/thumbs/' + f + '.webp" alt="' + c + '" loading="lazy" width="640" height="360"><span>' + String(i + 1).padStart(2, '0') + ' · ' + c + '</span></button></li>').join('');
+  grid.addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) openLightbox(+b.dataset.i); });
 
-  /* ---------- Galeria ---------- */
-  const gallery = $('#gallery-modal');
-  const grid = $('#gallery-grid');
-  const viewer = $('#gallery-viewer');
-  const back = $('#gallery-back');
-  const galleryImage = $('#gallery-image');
-  let photo = 0;
-
-  const gridButtons = GALLERY.map(([name, label], i) => {
-    const button = el('button', { type: 'button' });
-    const frame = el('span', { className: 'thumb' });
-    frame.append(el('img', { src: thumb(name), alt: '', loading: 'lazy', decoding: 'async', width: 640, height: 360 }));
-    button.append(frame, el('span', { className: 'caption', textContent: label }));
-    button.addEventListener('click', () => {
-      grid.hidden = true;
-      viewer.hidden = false;
-      back.hidden = false;
-      showPhoto(i);
-      gallery.focus();
-    });
-    const item = el('li');
-    item.append(button);
-    grid.append(item);
-    return button;
-  });
-
-  function showPhoto(i) {
-    photo = (i + GALLERY.length) % GALLERY.length;
-    const [name, label] = GALLERY[photo];
-    galleryImage.src = asset(name);
-    galleryImage.alt = label;
-    $('#gallery-caption').textContent = `${label} — ${pad(photo + 1)} / ${pad(GALLERY.length)}`;
-    [-1, 1].forEach((d) => { new Image().src = asset(GALLERY[(photo + d + GALLERY.length) % GALLERY.length][0]); });
-  }
-
-  function showGrid(focus) {
-    viewer.hidden = true;
-    back.hidden = true;
-    grid.hidden = false;
-    if (focus) gridButtons[photo].focus();
-  }
-
-  const stepPhoto = (d) => showPhoto(photo + d);
-  bindArrows(gallery, stepPhoto);
-  back.addEventListener('click', () => showGrid(true));
-
-  function galleryKey(event) {
-    if (viewer.hidden) return false;
-    if (event.key === 'ArrowLeft') stepPhoto(-1);
-    else if (event.key === 'ArrowRight') stepPhoto(1);
-    else if (event.key === 'Escape') showGrid(true); // Esc volta à grade; de novo, fecha
-    else return false;
-    return true;
-  }
-
-  $('#nav-galeria').addEventListener('click', (event) => {
-    showGrid(false);
-    openModal(gallery, event.currentTarget, galleryKey);
-  });
-
-  /* ---------- Pranchas ---------- */
-  const pranchas = $('#pranchas-modal');
-  let sheet = 0;
-
-  const stripButtons = PRANCHAS.map(([name, label], i) => {
-    const button = el('button', { type: 'button' });
-    button.setAttribute('aria-label', label);
-    button.append(el('img', { src: thumb(name), alt: '', loading: 'lazy', decoding: 'async' }));
-    button.addEventListener('click', () => showSheet(i));
-    const item = el('li');
-    item.append(button);
-    $('#prancha-strip').append(item);
-    return button;
-  });
-
+  const sheetTabs = $('#sheet-tabs');
+  sheetTabs.innerHTML = SHEETS.map(([f, c], i) =>
+    '<button type="button" role="tab" data-s="' + i + '"><img src="./assets/thumbs/' + f + '.webp" alt="" loading="lazy"><span>' + String(i + 1).padStart(2, '0') + ' · ' + c + '</span></button>').join('');
+  sheetTabs.addEventListener('click', (e) => { const b = e.target.closest('button[data-s]'); if (b) showSheet(+b.dataset.s); });
   function showSheet(i) {
-    sheet = (i + PRANCHAS.length) % PRANCHAS.length;
-    const [name, label] = PRANCHAS[sheet];
-    const image = $('#prancha-image');
-    image.src = asset(name);
-    image.alt = label;
-    $('#prancha-full').href = asset(name);
-    $('#prancha-caption').textContent = `${label} — ${pad(sheet + 1)} / ${pad(PRANCHAS.length)}`;
-    stripButtons.forEach((b, n) => b.setAttribute('aria-current', String(n === sheet)));
+    sheetIndex = (i + SHEETS.length) % SHEETS.length;
+    const [f, c] = SHEETS[sheetIndex];
+    $('#sheet-img').src = './assets/' + f + '.webp'; $('#sheet-img').alt = c;
+    $('#sheet-link').href = './assets/' + f + '.webp';
+    $('#sheet-cap').textContent = String(sheetIndex + 1).padStart(2, '0') + ' / ' + String(SHEETS.length).padStart(2, '0') + ' · ' + c;
+    $$('button', sheetTabs).forEach((b, k) => b.setAttribute('aria-selected', k === sheetIndex));
   }
-
-  const stepSheet = (d) => showSheet(sheet + d);
-  bindArrows(pranchas, stepSheet);
-
-  $('#nav-pranchas').addEventListener('click', (event) => {
-    showSheet(sheet);
-    openModal(pranchas, event.currentTarget, (e) => {
-      if (e.key === 'ArrowLeft') stepSheet(-1);
-      else if (e.key === 'ArrowRight') stepSheet(1);
-      else return false;
-      return true;
-    });
-  });
-
-  /* ---------- Formulário (site estático: abre o e-mail do visitante) ---------- */
-  $('#contact-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const get = (key) => String(data.get(key) || '').trim();
-    const name = `${get('nome')} ${get('sobrenome')}`.trim();
-    const subject = `Sítio Belo — apresentação para ${name}`;
-    const message = [
-      `Nome: ${name}`,
-      `E-mail: ${get('email')}`,
-      `Telefone: ${get('telefone') || '—'}`,
-      '',
-      get('mensagem') || 'Gostaria de conhecer a apresentação do projeto.'
-    ].join('\r\n');
-    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
-    $('#form-status').textContent =
-      `Sua mensagem foi preparada no aplicativo de e-mail; falta apenas enviar. Se nada abriu, escreva para ${CONTACT_EMAIL}.`;
-  });
-
-  /* ---------- Início ---------- */
-  function fallback(reason) {
-    console.warn(`[Sítio Belo] ${reason} Exibindo versão estática.`);
-    stage = null;
-    body.classList.add('no-stage');
-    panel.inert = false;
-    update({ chapterIndex: 0, localProgress: 0 });
+  function setTab(name) {
+    $$('[data-tab]', viewer).forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === name));
+    $('#panel-galeria').hidden = name !== 'galeria';
+    $('#panel-pranchas').hidden = name !== 'pranchas';
+    if (name === 'pranchas' && !$('#sheet-img').getAttribute('src')) showSheet(0);
+    closeLightbox();
+    viewer.dataset.tab = name;
   }
-
-  panel.inert = true;
-  update({ chapterIndex: 0, localProgress: 0 });
-
-  if (typeof window.SBStage !== 'function') {
-    fallback('window.SBStage não encontrado (animations.js não carregou).');
-  } else {
-    try {
-      stage = new window.SBStage({
-        stageEl: $('#stage'),
-        trackEl: $('#scroll-track'),
-        chapters,
-        onUpdate: update
-      });
-    } catch (error) {
-      console.warn(error);
-      fallback('SBStage falhou ao iniciar.');
+  $$('[data-tab]', viewer).forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
+  function openViewer(tab) {
+    lastFocus = document.activeElement;
+    setTab(tab); viewer.hidden = false;
+    requestAnimationFrame(() => viewer.classList.add('is-open'));
+    document.documentElement.classList.add('modal-open'); film.pause();
+    $('[data-close]', viewer).focus();
+  }
+  function closeViewer() {
+    viewer.classList.remove('is-open'); document.documentElement.classList.remove('modal-open'); film.resume();
+    setTimeout(() => { viewer.hidden = true; }, 350);
+    if (lastFocus) lastFocus.focus();
+  }
+  $('[data-close]', viewer).addEventListener('click', closeViewer);
+  function openLightbox(i) {
+    lbIndex = (i + GALLERY.length) % GALLERY.length;
+    const [f, c] = GALLERY[lbIndex];
+    const img = $('#lb-img'); img.classList.remove('is-in');
+    img.onload = () => img.classList.add('is-in');
+    img.src = './assets/' + f + '.webp'; img.alt = c;
+    $('#lb-cap').textContent = c;
+    $('#lb-count').textContent = String(lbIndex + 1).padStart(2, '0') + ' / ' + String(GALLERY.length).padStart(2, '0');
+    lb.hidden = false;
+  }
+  function closeLightbox() { lb.hidden = true; }
+  $('[data-lb-close]').addEventListener('click', closeLightbox);
+  $$('.arrow', lb).forEach((a) => a.addEventListener('click', () => openLightbox(lbIndex + +a.dataset.step)));
+  let tx = null;
+  lb.addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
+  lb.addEventListener('touchend', (e) => { if (tx == null) return; const d = e.changedTouches[0].clientX - tx; if (Math.abs(d) > 40) openLightbox(lbIndex + (d < 0 ? 1 : -1)); tx = null; });
+  addEventListener('keydown', (e) => {
+    if (viewer.hidden) return;
+    if (e.key === 'Escape') { lb.hidden ? closeViewer() : closeLightbox(); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const s = e.key === 'ArrowRight' ? 1 : -1;
+      if (!lb.hidden) openLightbox(lbIndex + s); else if (viewer.dataset.tab === 'pranchas') showSheet(sheetIndex + s);
+    } else if (e.key === 'Tab') {
+      const f = $$('button:not([hidden]), a[href]', viewer).filter((el) => el.offsetParent !== null);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
     }
-  }
+  });
+
+  /* ---------- formulário (site estático: abre o e-mail do visitante) ---------- */
+  $('#contact-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nome = $('#f-nome').value.trim(), email = $('#f-email').value.trim(), st = $('#form-status');
+    if (!nome || !/^\S+@\S+\.\S+$/.test(email)) { st.textContent = 'Informe seu nome e um e-mail válido.'; return; }
+    const body = 'Olá! Sou ' + nome + ' (' + email + ') e gostaria de receber a apresentação do projeto Sítio Belo.';
+    location.href = 'mailto:' + CONTACT_EMAIL + '?subject=' + encodeURIComponent('Sítio Belo · apresentação') + '&body=' + encodeURIComponent(body);
+    st.textContent = 'Abrimos seu aplicativo de e-mail com a mensagem pronta.';
+  });
+
+  if (location.hash === '#galeria' || location.hash === '#pranchas') openViewer(location.hash.slice(1));
 })();
