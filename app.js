@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CONTACT_EMAIL = 'contato@sitiobelo.com.br';
-  const FRAMES = 149;
+  const FRAMES = 180;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -10,22 +10,29 @@
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
   const CHAPTERS = [
-    { name: 'Implantação', from: 0, to: 0.18 },
-    { name: 'Fachada & varanda', from: 0.20, to: 0.36 },
-    { name: 'Lazer', from: 0.38, to: 0.54 },
-    { name: 'Noite', from: 0.56, to: 0.72 },
-    { name: 'Paisagem', from: 0.74, to: 0.88 },
-    { name: 'Projeto completo', from: 0.90, to: 1 }
+    { name: 'Implantação & Paisagismo', from: 0, to: 0.17 },
+    { name: 'Fachada & Jardins Tropicais', from: 0.19, to: 0.30 },
+    { name: 'Piscina & Área de Lazer', from: 0.32, to: 0.44 },
+    { name: 'Interiores — Área Social & Cozinha', from: 0.46, to: 0.60 },
+    { name: 'Interiores — Lounge & Suítes', from: 0.62, to: 0.76 },
+    { name: 'Arquitetura Noturna & Fogo de Chão', from: 0.78, to: 1 }
   ];
-  // progresso da rolagem → índice do quadro (alinhado aos capítulos)
-  const TIMELINE = [[0, 0], [0.19, 21.6], [0.37, 43.2], [0.55, 74.4], [0.73, 120], [0.895, 148], [1, 148]];
+  // progresso da rolagem → índice do quadro (180 quadros · 5 clipes Seedance encadeados)
+  // clipe 1: 0–37 · clipe 2: 37–72 · clipe 3: 72–107 · clipe 4: 107–142 · clipe 5: 142–179
+  const TIMELINE = [[0, 0], [0.18, 36], [0.31, 54], [0.45, 72], [0.61, 107], [0.77, 142], [0.94, 179], [1, 179]];
 
   const GALLERY = [
-    ['r01_aerea_diurna', 'Vista aérea diurna'], ['r02_aerea_golden', 'Implantação ao entardecer'],
-    ['r03_fachada_golden', 'Fachada principal'], ['r04_varanda_golden', 'Varanda social na hora dourada'],
-    ['r05_piscina_entardecer', 'Piscina ao entardecer'], ['r06_piscina_varanda_golden', 'Da piscina para a varanda'],
-    ['r07_piscina_varanda_noite', 'Da piscina para a varanda, à noite'], ['r08_lounge_noite', 'Lounge com fogo de chão'],
-    ['r09_jardim_entorno', 'Jardim e entorno'], ['r10_aerea_noite', 'Vista aérea noturna']
+    ['v4_ext_04_aerea_paisagismo', 'Implantação com paisagismo tropical'],
+    ['v4_ext_02_fachada_paisagismo', 'Fachada principal e jardins'],
+    ['v4_ext_03_varanda_jardim', 'Varanda social e jardim'],
+    ['v4_ext_01_piscina_paisagismo', 'Piscina e deck na hora dourada'],
+    ['v4_ext_05_piscina_noite_paisagismo', 'Piscina e fogo de chão à noite'],
+    ['v4_skp_int_04_sala_estar', 'Interior · Sala de estar'],
+    ['v4_skp_int_05_cozinha', 'Interior · Cozinha'],
+    ['v4_skp_int_06_estar_bar', 'Interior · Estar e bar'],
+    ['v4_skp_int_01_quarto_casal', 'Interior · Quarto de casal'],
+    ['v4_skp_int_02_quarto_hospedes', 'Interior · Quarto de hóspedes'],
+    ['v4_skp_int_03_lavabo', 'Interior · Lavabo']
   ];
   const SHEETS = [
     ['prancha_01_planta', 'Planta de implantação / cobertura'], ['prancha_02_elevacao_frontal', 'Elevação frontal'],
@@ -105,7 +112,7 @@
   const viewer = $('#viewer'), grid = $('#gallery-grid'), lb = $('#lightbox');
   let lastFocus = null, lbIndex = 0, sheetIndex = 0;
   grid.innerHTML = GALLERY.map(([f, c], i) =>
-    '<li><button type="button" data-i="' + i + '"><img src="./assets/thumbs/' + f + '.webp" alt="' + c + '" loading="lazy" width="640" height="360"><span>' + String(i + 1).padStart(2, '0') + ' · ' + c + '</span></button></li>').join('');
+    '<li><button type="button" data-i="' + i + '"><img src="./assets/gallery/thumbs/' + f + '.webp" alt="' + c + '" loading="lazy" width="640" height="360"><span>' + String(i + 1).padStart(2, '0') + ' · ' + c + '</span></button></li>').join('');
   grid.addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) openLightbox(+b.dataset.i); });
 
   const sheetTabs = $('#sheet-tabs');
@@ -147,7 +154,7 @@
     const [f, c] = GALLERY[lbIndex];
     const img = $('#lb-img'); img.classList.remove('is-in');
     img.onload = () => img.classList.add('is-in');
-    img.src = './assets/' + f + '.webp'; img.alt = c;
+    img.src = './assets/gallery/' + f + '.webp'; img.alt = c;
     $('#lb-cap').textContent = c;
     $('#lb-count').textContent = String(lbIndex + 1).padStart(2, '0') + ' / ' + String(GALLERY.length).padStart(2, '0');
     lb.hidden = false;
