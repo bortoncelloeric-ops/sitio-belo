@@ -42,12 +42,11 @@
 
   /* ---------- narrativa ---------- */
   const blocks = $$('#story .chapter').map((el) => ({ el, from: +el.dataset.from, to: +el.dataset.to, o: -1, y: 0 }));
-  const canvas = $('#film'), finalEl = $('#final'), scrimFinal = $('#scrim-final'), scrimBottom = $('#scrim-bottom');
+  const canvas = $('#film'), finalBg = $('#final-bg'), indicatorEl = $('#indicator'), finalEl = $('#final'), scrimFinal = $('#scrim-final'), scrimBottom = $('#scrim-bottom');
   const indNum = $('#ind-num'), indName = $('#ind-name'), indFill = $('#ind-fill'), hint = $('#scroll-hint');
   let lastChapter = -1, finalOn = null, lastFinalU = -1;
 
   function update(p) {
-    document.documentElement.style.setProperty('--p', p.toFixed(4));
     const F = 0.012;
     for (const b of blocks) {
       const inn = smooth(b.from - F, b.from + F, p), out = 1 - smooth(b.to - F, b.to + F, p);
@@ -69,13 +68,17 @@
     const u = smooth(0.875, 0.95, p);
     if (Math.abs(u - lastFinalU) > 0.001) {
       lastFinalU = u;
-      canvas.style.filter = u > 0.001 ? 'blur(' + (16 * u).toFixed(2) + 'px) brightness(' + (1 - 0.45 * u).toFixed(3) + ') saturate(' + (1 - 0.25 * u).toFixed(3) + ')' : 'none';
-      canvas.style.transform = 'scale(' + (1 + 0.06 * u).toFixed(4) + ')';
+      // sem filter: blur() ao vivo no canvas (custava um desfoque de tela inteira por quadro):
+      // fazemos crossfade para um fundo noturno já desfocado (imagem estática) + leve zoom no compositor
+      const sc = 'scale(' + (1 + 0.06 * u).toFixed(4) + ')';
+      canvas.style.transform = sc; finalBg.style.transform = sc;
+      finalBg.style.opacity = smooth(0, 0.85, u).toFixed(3);
+      finalBg.style.visibility = u > 0.001 ? 'visible' : 'hidden';
       scrimFinal.style.opacity = u.toFixed(3);
       scrimBottom.style.opacity = (1 - u).toFixed(3);
       finalEl.style.opacity = smooth(0.2, 1, u).toFixed(3);
       finalEl.style.transform = reduce.matches ? 'none' : 'translate3d(0,' + ((1 - smooth(0.2, 1, u)) * 36).toFixed(1) + 'px,0)';
-      $('#indicator').style.opacity = (1 - u * (innerWidth <= 900 ? 1 : 0.6)).toFixed(3);
+      indicatorEl.style.opacity = (1 - u * (innerWidth <= 900 ? 1 : 0.6)).toFixed(3);
     }
     const on = u > 0.6;
     if (on !== finalOn) { finalOn = on; finalEl.classList.toggle('is-active', on); finalEl.inert = !on; }
